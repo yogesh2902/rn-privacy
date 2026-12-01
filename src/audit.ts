@@ -35,7 +35,7 @@ const ref = (p: PackageReport): LibraryRef => ({ pkg: p.name, version: p.version
 
 /** "ios/Foo.m (stat)" for the first few places a category was found in source code. */
 function sourceEvidence(p: PackageReport, category: ApiCategory): string[] {
-  return (p.apis.get(category)?.evidence ?? []).flatMap((e) => (e.kind === 'manifest' ? [] : [`${e.file} (${e.symbol})`]));
+  return (p.apis.get(category)?.evidence ?? []).flatMap((e) => (e.kind === 'manifest' ? [] : [`${e.file} (${e.symbol}${e.via === 'sqlite' ? ', bundled SQLite' : ''})`]));
 }
 
 export function audit(scan: ScanResult): Audit {

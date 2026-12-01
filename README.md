@@ -151,7 +151,7 @@ prebuilt binaries, not for any mention of a framework. `check` then reads:
 $ npx rn-privacy why "Disk space"
 Disk space (NSPrivacyAccessedAPICategoryDiskSpace): required reason API
   @react-native-async-storage/async-storage@3.1.1
-    prebuilt binary node_modules/@react-native-async-storage/async-storage/apple-frameworks/.../SharedAsyncStorage: statfs
+    prebuilt binary node_modules/@react-native-async-storage/async-storage/apple-frameworks/.../SharedAsyncStorage: statfs (bundled SQLite)
   react-native-fs@2.20.0
     code node_modules/react-native-fs/RNFSManager.m: NSFileSystemSize
   Your app manifest needs it with the reasons 85F4.1.
@@ -518,6 +518,12 @@ into your app's manifest.
 - `NSPrivacyTracking` and `NSPrivacyTrackingDomains` are only switched on with `--tracking`.
 - Prebuilt binaries are searched for the exact names of the required reason APIs. Binaries over 300 MB are
   skipped with a warning. Static analysis can miss dynamic calls or report code that never runs.
+- Libraries that compile their own SQLite (op-sqlite, expo-sqlite, react-native-quick-sqlite...) are recognised by
+  their `sqlite3.c`, which is too large to read: on Apple platforms SQLite always calls `stat`/`fstat`/`lstat`
+  (File timestamps) and `statfs`/`fstatfs` (Disk space). SQLite only reads the filesystem type there, not free
+  space, and none of Apple's Disk space reasons fits exactly: rn-privacy marks it "bundled SQLite" and suggests
+  `E174.1` as the closest. If you set such a library to use the system SQLite instead, these entries are extra,
+  which never causes a rejection.
 - Android permissions added by Gradle dependencies only appear after you build the Android app once.
 - Permission texts are found from the calls that ask for access. A library can ask in a way rn-privacy does not
   recognize, and in an Expo managed project the final `Info.plist` only exists after prebuild: run `check` after
@@ -532,8 +538,9 @@ Android SDK, add it under `android` with Play's purposes and `shared` where the 
 
 A weekly workflow ([`rule-freshness.yml`](.github/workflows/rule-freshness.yml)) downloads the newest version
 of every SDK with a rule and the manifests the rules link to on GitHub, and compares them with
-[`scripts/rules-baseline.json`](scripts/rules-baseline.json). When a vendor changes what it declares, or a vendor
-link disappears, it opens an issue. After reviewing the rule, run `node scripts/rule-freshness.mjs --update` and
+[`scripts/rules-baseline.json`](scripts/rules-baseline.json). When a vendor changes what it declares, an SDK
+publishes a new major version (rules taken from vendor pages have no manifest to compare, so the issue lists the
+pages to re-read), or a vendor link disappears, it opens an issue. After reviewing the rule, run `node scripts/rule-freshness.mjs --update` and
 commit the baseline.
 
 Required reason APIs are never taken from rules: they come from scanning the installed code, so they always

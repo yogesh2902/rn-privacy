@@ -116,10 +116,12 @@ interface WalkResult {
   binaryFramework: boolean;
   /** Files that may be prebuilt binaries (inside .framework/.xcframework, or .a/.dylib), iOS slices only. */
   binaries: string[];
+  /** SQLite amalgamations (sqlite3.c) the iOS build may compile, outside android/. */
+  sqliteSources: string[];
 }
 
 function walk(pkgDir: string): WalkResult {
-  const result: WalkResult = { manifests: [], sources: [], binaryFramework: false, binaries: [] };
+  const result: WalkResult = { manifests: [], sources: [], binaryFramework: false, binaries: [], sqliteSources: [] };
   const stack = [pkgDir];
   while (stack.length) {
     const dir = stack.pop()!;
@@ -146,7 +148,8 @@ function walk(pkgDir: string): WalkResult {
       const relPath = path.relative(pkgDir, full);
       const rel = relPath.split(path.sep);
       const inAppleDir = rel.some((p) => p === 'ios' || p === 'apple' || p === 'macos');
-      if (APPLE_SOURCE.has(ext) || (C_SOURCE.has(ext) && inAppleDir)) result.sources.push(full);
+      if (isSqliteSource(full) && !rel.includes('android')) result.sqliteSources.push(full);
+      else if (APPLE_SOURCE.has(ext) || (C_SOURCE.has(ext) && inAppleDir)) result.sources.push(full);
       const inFramework = rel.some((p) => p.endsWith('.framework') || p.endsWith('.xcframework'));
       if (((inFramework && ext === '') || ext === '.a' || (inFramework && ext === '.dylib')) && !SKIP_SLICE.test(relPath)) {
         result.binaries.push(full);
@@ -215,6 +218,31 @@ function scanNative(report: PackageReport, files: WalkResult, baseDir: string, o
     for (const hit of findPurposeUses(source)) addPurpose(report, hit.key, { kind: 'source', file: path.relative(baseDir, file), symbol: hit.symbol });
   }
   scanBinaries(report, files.binaries, baseDir);
+  scanSqlite(report, files.sqliteSources, baseDir);
+}
+
+/**
+ * Libraries such as op-sqlite and expo-sqlite compile their own copy of SQLite into the app.
+ * sqlite3.c is ~9 MB, too large to read line by line, and what it calls is known: on Apple
+ * platforms its Unix layer always calls stat/fstat/lstat (File timestamps) and statfs/fstatfs
+ * (Disk space: only the filesystem type and read-only flag are read, never free space).
+ * Apple lists all of them, and the compiled app contains them, so they are declared.
+ */
+function scanSqlite(report: PackageReport, files: string[], baseDir: string) {
+  if (!files.length) return;
+  const file = path.relative(baseDir, files.sort((a, b) => a.length - b.length)[0]);
+  const add = (category: ApiCategory, symbol: string) => {
+    let entry = report.apis.get(category);
+    if (!entry) report.apis.set(category, (entry = { reasons: new Set(), evidence: [] }));
+    if (entry.evidence.length < 4) entry.evidence.push({ kind: 'source', file, symbol, via: 'sqlite' });
+  };
+  add('NSPrivacyAccessedAPICategoryFileTimestamp', 'stat, fstat, lstat');
+  add('NSPrivacyAccessedAPICategoryDiskSpace', 'statfs, fstatfs');
+}
+
+/** SQLite's amalgamation (sqlite3.c), as shipped by libraries that compile their own copy (also SQLCipher and SQLite3 Multiple Ciphers). */
+function isSqliteSource(file: string): boolean {
+  return /^sqlite3[\w-]*\.c$/i.test(path.basename(file));
 }
 
 function addPurpose(report: { purposeUses: Map<string, ApiEvidence[]> }, key: string, evidence: ApiEvidence) {
@@ -237,7 +265,7 @@ function scanBinaries(report: PackageReport, files: string[], baseDir: string) {
     for (const hit of result.apis) {
       let entry = report.apis.get(hit.category);
       if (!entry) report.apis.set(hit.category, (entry = { reasons: new Set(), evidence: [] }));
-      if (entry.evidence.filter((e) => e.kind === 'binary').length < 3) entry.evidence.push({ kind: 'binary', file: rel, symbol: hit.symbol });
+      if (entry.evidence.filter((e) => e.kind === 'binary').length < 3) entry.evidence.push({ kind: 'binary', file: rel, symbol: hit.symbol, ...(hit.via ? { via: hit.via } : {}) });
     }
   }
 }

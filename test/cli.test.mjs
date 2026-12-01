@@ -18,7 +18,7 @@ import withRnPrivacy from '../app.plugin.js';
 import * as api from '../dist/index.js';
 import { audit } from '../dist/audit.js';
 import { issuesUrl } from '../dist/scanner.js';
-import { isAppleBinary, scanBinary } from '../dist/binary.js';
+import { isAppleBinary, scanBinary, scanBinaryFull } from '../dist/binary.js';
 import { suggestFixes, suggestionIssue } from '../dist/suggest.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'cli.js');
@@ -1250,4 +1250,94 @@ test('rules: Firebase products, Stripe, Google Maps and Google Sign-In', () => {
   }
   assert.ok(findRule('react-native-maps').collects.filter((c) => c.type !== 'precise-location').every((c) => c.conditional), 'Google data only with the Google provider');
   assert.equal(findRule('@stripe/stripe-react-native').android, undefined, 'no Play guidance from Stripe');
+});
+
+// A static library (ar archive) with BSD long member names, as Apple's libtool writes them.
+const arMember = (name, body) => {
+  const header = `#1/${name.length}`.padEnd(16) + '0'.padEnd(12) + '0'.padEnd(6) + '0'.padEnd(6) + '644'.padEnd(8) + String(name.length + body.length).padEnd(10) + '`\n';
+  const buf = Buffer.concat([Buffer.from(header, 'latin1'), Buffer.from(name, 'latin1'), Buffer.from(body, 'latin1')]);
+  return buf.length % 2 ? Buffer.concat([buf, Buffer.from('\n')]) : buf;
+};
+const arArchive = (...members) => Buffer.concat([Buffer.from('!<arch>\n', 'latin1'), ...members]);
+
+test('bundled SQLite: Disk space from sqlite3.o or sqlite3.c is explained, still declared', () => {
+  const symdef = arMember('__.SYMDEF SORTED', '\0_sqlite3_open_v2\0_statfs\0');
+  const sqliteOnly = arArchive(symdef, arMember('sqlite3.o', '\0_statfs\0_fstatfs\0_stat\0'), arMember('Storage.o', '\0_OBJC_CLASS_$_NSUserDefaults\0'));
+  const mixed = arArchive(arMember('sqlite3.o', '\0_statfs\0'), arMember('Storage.o', '\0_NSFileSystemFreeSize\0'));
+  // Universal binary: fat header (one slice) followed by the archive.
+  const fatHeader = Buffer.alloc(28);
+  fatHeader.writeUInt32BE(0xcafebabe, 0); fatHeader.writeUInt32BE(1, 4); fatHeader.writeUInt32BE(28, 16); fatHeader.writeUInt32BE(sqliteOnly.length, 20);
+  const fat = Buffer.concat([fatHeader, sqliteOnly]);
+  // A dynamic binary is one image: who calls statfs cannot be told apart.
+  const dylib = Buffer.concat([Buffer.from([0xcf, 0xfa, 0xed, 0xfe]), Buffer.alloc(28), Buffer.from('\0_statfs\0_sqlite3_open_v2\0', 'latin1')]);
+
+  const dir = fixture('sqlite');
+  const put = (rel, buf) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), buf); };
+  for (const [name, buf] of Object.entries({ only: sqliteOnly, mixed, fat, dylib })) put(`bins/${name}`, buf);
+  const disk = (name) => scanBinaryFull(path.join(dir, 'bins', name)).apis.find((h) => h.category === 'NSPrivacyAccessedAPICategoryDiskSpace');
+  assert.equal(disk('only').via, 'sqlite');
+  assert.equal(disk('fat').via, 'sqlite');
+  assert.equal(disk('mixed').via, undefined, 'another object file also uses it');
+  assert.equal(disk('dylib').via, undefined);
+
+  write(dir, {
+    'package.json': { name: 'App', dependencies: { 'react-native': '0.80.0', 'db-lib': '1.0.0', 'kv-lib': '1.0.0' } },
+    'node_modules/db-lib/package.json': { name: 'db-lib', version: '1.0.0' },
+    'node_modules/db-lib/db-lib.podspec': '',
+    'node_modules/db-lib/ios/DbLib.mm': '#import "DbLib.h"\n',
+    // The amalgamation is ~9 MB in real libraries and not read; its name is enough.
+    'node_modules/db-lib/cpp/sqlite3.c': '/* SQLite amalgamation */\n',
+    'node_modules/db-lib/android/src/main/cpp/sqlite3.c': '',
+    'node_modules/kv-lib/package.json': { name: 'kv-lib', version: '1.0.0' },
+    'node_modules/kv-lib/kv-lib.podspec': '',
+    'node_modules/kv-lib/ios/Kv.xcframework/Info.plist': '<plist/>',
+    'ios/App/PrivacyInfo.xcprivacy': manifestXml([['NSPrivacyAccessedAPICategoryFileTimestamp', 'C617.1'], ['NSPrivacyAccessedAPICategoryUserDefaults', 'CA92.1']]),
+  });
+  put('node_modules/kv-lib/ios/Kv.xcframework/ios-arm64/Kv.framework/Kv', sqliteOnly);
+
+  const scan = scanProject(dir);
+  const db = scan.packages.find((p) => p.name === 'db-lib');
+  assert.deepEqual(db.apis.get('NSPrivacyAccessedAPICategoryDiskSpace').evidence, [{ kind: 'source', file: path.join('cpp', 'sqlite3.c'), symbol: 'statfs, fstatfs', via: 'sqlite' }]);
+  assert.ok(db.apis.has('NSPrivacyAccessedAPICategoryFileTimestamp'), 'stat/fstat/lstat');
+  const a = analyze(scan);
+  const finding = a.apis.find((x) => x.category === 'NSPrivacyAccessedAPICategoryDiskSpace');
+  assert.equal(finding.sqliteOnly, true);
+  assert.deepEqual(finding.reasons, ['E174.1'], 'still declared');
+
+  assert.match(run(dir, 'scan').stdout, /Disk space\s+E174\.1 \(suggested: only bundled SQLite uses it, review it\)/);
+  const why = run(dir, 'why', 'Disk space').stdout;
+  assert.match(why, /cpp\/sqlite3\.c: statfs, fstatfs \(bundled SQLite\)/);
+  assert.match(why, /Kv\.framework\/Kv: statfs \(bundled SQLite\)/);
+  assert.match(why, /Only SQLite compiled into these libraries uses Disk space/);
+  const check = run(dir, 'check');
+  assert.equal(check.status, 1, 'a missing Disk space entry still fails');
+  assert.match(check.stderr, /Missing required reason API: Disk space[\s\S]*Only the SQLite these libraries compile in uses it/);
+  const json = JSON.parse(run(dir, 'check', '--format', 'json').stdout);
+  assert.equal(json.manifests[0].missingApis[0].sqliteOnly, true);
+
+  const kv = suggestFixes(scan).find((s) => s.pkg === 'db-lib');
+  assert.ok(kv.decide.some((d) => /SQLite calls statfs\/fstatfs to check the filesystem type/.test(d) && /system SQLite/.test(d)), kv.decide.join('\n'));
+
+  // Real Disk space use elsewhere: the usual suggestion, no SQLite note.
+  write(dir, { 'node_modules/db-lib/ios/Space.m': 'NSDictionary *a = [fm attributesOfFileSystemForPath:p error:nil]; a[NSFileSystemFreeSize];' });
+  const mixedFinding = analyze(scanProject(dir)).apis.find((x) => x.category === 'NSPrivacyAccessedAPICategoryDiskSpace');
+  assert.equal(mixedFinding.sqliteOnly, undefined);
+});
+
+test('rule freshness: new major versions are flagged with the pages to re-read', async () => {
+  const fresh = await import('../scripts/rule-freshness.mjs');
+  assert.deepEqual(['12.1.0', '0.85.1', '0.0.4', 'next'].map(fresh.majorOf), ['12', '0.85', '0.0.4', null]);
+  const rules = [
+    { name: 'Pay', packages: ['pay-sdk'], sources: ['https://example.com/pay/privacy', 'https://github.com/x/y/blob/main/PrivacyInfo.xcprivacy'], android: { sources: ['https://example.com/pay/play'] } },
+    { name: 'Old', packages: ['old-sdk'], versions: '<3.0.0', sources: [] },
+  ];
+  const base = { versions: { 'pay-sdk': '11.0.4', 'old-sdk': '2.9.0', 'same-sdk': '1.0.0', 'unknown-sdk': '1.0.0' } };
+  const now = { versions: { 'pay-sdk': '12.1.0', 'old-sdk': '3.0.0', 'same-sdk': '1.4.0', 'unknown-sdk': '2.0.0', 'new-sdk': '5.0.0' } };
+  const bumps = fresh.majorBumps(base, now, rules, satisfies);
+  assert.deepEqual(bumps.map((b) => [b.pkg, b.from, b.to, b.outside]), [['pay-sdk', '11.0.4', '12.1.0', false], ['old-sdk', '2.9.0', '3.0.0', true]]);
+  assert.deepEqual(bumps[0].docs, ['https://example.com/pay/privacy', 'https://example.com/pay/play'], 'manifest links are compared separately');
+  const report = fresh.formatReport([], { dead: [], errors: [] }, bumps);
+  assert.match(report, /## New major versions/);
+  assert.match(report, /\*\*Pay\*\*: `pay-sdk` 11\.0\.4 → 12\.1\.0\n  - https:\/\/example\.com\/pay\/privacy/);
+  assert.match(report, /\*\*Old\*\*: `old-sdk` 2\.9\.0 → 3\.0\.0\. No rule covers this version any more/);
 });

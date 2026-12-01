@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { API_LABELS, DEFAULT_REASONS, isApiCategory } from './apis.js';
+import { API_LABELS, DEFAULT_REASONS, isApiCategory, onlySqlite, SQLITE_DISK_SPACE } from './apis.js';
 import { audit } from './audit.js';
 import { buildManifest, readManifest } from './manifest.js';
 import type { PrivacyManifest } from './manifest.js';
@@ -148,12 +148,16 @@ function suggestFor(pkg: PackageReport, found: { problems: string[] }): Suggesti
   for (const [category, usage] of pkg.apis) {
     const seen = usage.evidence.filter((e) => e.kind !== 'manifest');
     if (!seen.length) continue;
-    evidence.push(...seen.slice(0, 2).map((e) => `${API_LABELS[category]}: ${e.file} (${'symbol' in e ? e.symbol : ''})`));
+    evidence.push(...seen.slice(0, 2).map((e) => `${API_LABELS[category]}: ${e.file} (${'symbol' in e ? e.symbol : ''}${e.via === 'sqlite' ? ', bundled SQLite' : ''})`));
     if (declared.has(category)) continue;
     const reason = DEFAULT_REASONS[category];
     manifest.NSPrivacyAccessedAPITypes.push({ NSPrivacyAccessedAPIType: category, NSPrivacyAccessedAPITypeReasons: [reason.code] });
     changes.push(`Added ${API_LABELS[category]} with reason ${reason.code}.`);
-    decide.push(`${API_LABELS[category]}: ${reason.code} means "${reason.meaning}". Confirm it matches what the code does, or pick another reason from Apple's list.`);
+    if (category === 'NSPrivacyAccessedAPICategoryDiskSpace' && onlySqlite(usage.evidence)) {
+      decide.push(`${API_LABELS[category]}: ${SQLITE_DISK_SPACE} Linking the system SQLite (libsqlite3) instead would remove the calls.`);
+    } else {
+      decide.push(`${API_LABELS[category]}: ${reason.code} means "${reason.meaning}". Confirm it matches what the code does, or pick another reason from Apple's list.`);
+    }
   }
 
   // Keep any other keys the maintainer had.

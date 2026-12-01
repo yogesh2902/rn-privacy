@@ -39,6 +39,19 @@ export const DEFAULT_REASONS: Record<ApiCategory, { code: string; meaning: strin
   NSPrivacyAccessedAPICategoryActiveKeyboards: { code: '54BD.1', meaning: 'Customize the UI based on the active keyboard' },
 };
 
+/**
+ * SQLite compiled into a library (sqlite3.c, or sqlite3.o in a static framework) calls statfs and
+ * fstatfs on Apple platforms to read the filesystem type and read-only flag, never free space.
+ */
+export const SQLITE_DISK_SPACE =
+  'Only the SQLite compiled into the library uses it: SQLite calls statfs/fstatfs to check the filesystem type and read-only flag, not free space. Apple lists these functions under Disk space, so it still has to be declared, but none of Apple\'s reasons describes it exactly. rn-privacy suggests E174.1 as the closest, because the check happens when the database writes files.';
+
+/** True when the code-level evidence (not manifests) exists and all of it comes from bundled SQLite. */
+export function onlySqlite(evidence: { kind: string; via?: string }[]): boolean {
+  const code = evidence.filter((e) => e.kind !== 'manifest');
+  return code.length > 0 && code.every((e) => e.via === 'sqlite');
+}
+
 export const API_LABELS: Record<ApiCategory, string> = {
   NSPrivacyAccessedAPICategoryUserDefaults: 'User defaults',
   NSPrivacyAccessedAPICategoryFileTimestamp: 'File timestamps',

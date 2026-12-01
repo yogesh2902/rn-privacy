@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- **Libraries that compile their own SQLite** (op-sqlite, expo-sqlite, react-native-quick-sqlite,
+  react-native-nitro-sqlite) were missed: `sqlite3.c` is too large to scan, and they ship no privacy manifest. Their
+  File timestamps and Disk space use is now declared.
+- **Bundled SQLite is explained.** SQLite calls `statfs`/`fstatfs` only to check the filesystem type, not free
+  space. When that is the only Disk space use (from `sqlite3.c`, or `sqlite3.o` inside a static framework such as
+  async-storage's), `scan`, `check`, `why` and `audit --suggest` say so instead of presenting `E174.1` as a plain
+  fit. The entry is still declared, since Apple lists those functions.
+- **Rule freshness check:** a new major version of an SDK with a rule now opens the review issue too, with the
+  vendor pages to re-read. Rules based on vendor pages (Android data, Firebase...) have no manifest to compare.
 - **Intercom:** intercom-ios 19.13.0 now declares Device ID, and Other diagnostic data is linked to the user. The
   rule follows its privacy manifest.
 - **RevenueCat:** User ID is now conditional (only with a custom app user ID), as RevenueCat's App Privacy page

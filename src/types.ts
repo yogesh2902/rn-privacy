@@ -164,8 +164,8 @@ export interface ApiUsage {
 
 export type ApiEvidence =
   | { kind: 'manifest'; file: string }
-  | { kind: 'source'; file: string; symbol: string }
-  | { kind: 'binary'; file: string; symbol: string };
+  | { kind: 'source'; file: string; symbol: string; via?: 'sqlite' }
+  | { kind: 'binary'; file: string; symbol: string; via?: 'sqlite' };
 
 export interface PackageReport {
   name: string;

@@ -32,7 +32,9 @@ export function formatScan(scan: ScanResult, a: Analysis): string {
   lines.push(c.bold('Required reason APIs (Apple privacy manifest)'));
   if (!a.apis.length) lines.push(c.dim('  None found.'));
   for (const api of a.apis) {
-    const reason = api.defaultReason ? c.yellow(`${api.reasons[0]} (suggested, review it)`) : c.green(api.reasons.join(', '));
+    const reason = api.sqliteOnly
+      ? c.yellow(`${api.reasons[0]} (suggested: only bundled SQLite uses it, review it)`)
+      : api.defaultReason ? c.yellow(`${api.reasons[0]} (suggested, review it)`) : c.green(api.reasons.join(', '));
     lines.push(`  ${API_LABELS[api.category].padEnd(18)} ${reason}`);
     lines.push(c.dim(`  ${' '.repeat(18)} used by ${api.packages.join(', ')}`));
   }
@@ -263,7 +265,9 @@ export function formatMarkdown(scan: ScanResult, a: Analysis): string {
   out.push('## Apple privacy manifest: required reason APIs', '');
   out.push('| API category | Reasons | Used by |', '| --- | --- | --- |');
   for (const api of a.apis) {
-    const reason = api.defaultReason ? `${api.reasons[0]} (suggested: ${DEFAULT_REASONS[api.category].meaning})` : api.reasons.join(', ');
+    const reason = api.sqliteOnly
+      ? `${api.reasons[0]} (suggested: only bundled SQLite uses it, to check the filesystem type; no reason fits exactly)`
+      : api.defaultReason ? `${api.reasons[0]} (suggested: ${DEFAULT_REASONS[api.category].meaning})` : api.reasons.join(', ');
     out.push(`| ${API_LABELS[api.category]} | ${reason} | ${api.packages.join(', ')} |`);
   }
   out.push('');

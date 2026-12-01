@@ -29,7 +29,7 @@ export interface CheckedManifest {
   errors: string[];
   /** Validation warnings (likely mistakes). */
   warnings: string[];
-  missingApis: { category: ApiCategory; label: string; packages: string[] }[];
+  missingApis: { category: ApiCategory; label: string; packages: string[]; sqliteOnly?: boolean }[];
   undeclaredData: { type: DataType; label: string; packages: string[] }[];
   missingTrackingDomains: { pkg: string; domains: string[] }[];
 }
@@ -42,7 +42,7 @@ export interface CheckedExtension {
   /** The extension's PrivacyInfo.xcprivacy relative to the project, or null when it has none. */
   manifest: string | null;
   status: 'ok' | 'missing' | 'missing-apis' | 'invalid' | 'unreadable';
-  missingApis: { category: ApiCategory; label: string; packages: string[] }[];
+  missingApis: { category: ApiCategory; label: string; packages: string[]; sqliteOnly?: boolean }[];
   errors: string[];
   purposeStrings: PurposeCheck[];
 }
@@ -177,7 +177,7 @@ export function runCheck(projectDir: string, scan: ScanResult, analysis: Analysi
     const have = new Set(list(src.manifest.NSPrivacyAccessedAPITypes).map((e) => e?.NSPrivacyAccessedAPIType));
     m.missingApis = analysis.apis
       .filter((a) => !have.has(a.category))
-      .map((a) => ({ category: a.category, label: API_LABELS[a.category], packages: a.packages }));
+      .map((a) => ({ category: a.category, label: API_LABELS[a.category], packages: a.packages, ...(a.sqliteOnly ? { sqliteOnly: true } : {}) }));
     const haveData = new Set(list(src.manifest.NSPrivacyCollectedDataTypes).map((e) => e?.NSPrivacyCollectedDataType));
     m.undeclaredData = analysis.data
       .filter((d) => d.packages.length && !haveData.has(DATA_TYPES[d.type].apple))
@@ -328,7 +328,10 @@ export function formatCheck(r: CheckResult, c: Painter): { stream: 'out' | 'err'
     for (const t of m.missingTrackingDomains) {
       say(c.yellow(`${pad}! Tracking domain not declared: ${t.domains.join(', ')} (from ${t.pkg}). Run \`rn-privacy ios --write --tracking\`.`));
     }
-    for (const a of m.missingApis) fail(c.red(`${pad}✗ Missing required reason API: ${a.label} (used by ${a.packages.join(', ')})`));
+    for (const a of m.missingApis) {
+      fail(c.red(`${pad}✗ Missing required reason API: ${a.label} (used by ${a.packages.join(', ')})`));
+      if (a.sqliteOnly) fail(`${pad}  Only the SQLite these libraries compile in uses it, to check the filesystem type. Apple still requires it.`);
+    }
     if (m.status === 'ok') {
       say(c.green(`${pad}✓ ${several ? 'Covers' : 'Privacy manifest covers'} all ${r.requiredApis.length} required reason API categories.`));
     }
