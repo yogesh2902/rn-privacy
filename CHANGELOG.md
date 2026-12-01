@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Intercom:** intercom-ios 19.13.0 now declares Device ID, and Other diagnostic data is linked to the user. The
+  rule follows its privacy manifest.
+
 ## 0.5.0
 - **Permission texts (`ITMS-90683`):** rn-privacy finds the calls that ask for the camera, microphone, photo
   library, location, contacts, calendars, reminders, Bluetooth, motion, speech recognition, media library, Health,

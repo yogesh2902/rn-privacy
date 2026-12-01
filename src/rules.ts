@@ -600,13 +600,14 @@ export const RULES: LibraryRule[] = [
   {
     packages: ['@intercom/intercom-react-native'],
     name: 'Intercom',
-    // From the PrivacyInfo.xcprivacy in Intercom.xcframework (intercom-ios).
+    // From the PrivacyInfo.xcprivacy in Intercom.xcframework (intercom-ios 19.13.0).
     collects: [
+      { type: 'device-id', purposes: ['app-functionality'], linked: true, tracking: false },
       { type: 'user-id', purposes: ['app-functionality'], linked: true, tracking: false },
       { type: 'email', purposes: ['app-functionality'], linked: true, tracking: false },
       { type: 'photos-videos', purposes: ['app-functionality'], linked: true, tracking: false },
       { type: 'performance-data', purposes: ['app-functionality'], linked: false, tracking: false },
-      { type: 'other-diagnostic', purposes: ['app-functionality'], linked: false, tracking: false },
+      { type: 'other-diagnostic', purposes: ['app-functionality'], linked: true, tracking: false },
     ],
     sources: ['https://github.com/intercom/intercom-ios/blob/master/Intercom.xcframework/ios-arm64/Intercom.framework/PrivacyInfo.xcprivacy'],
   },
