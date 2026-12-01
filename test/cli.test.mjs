@@ -1341,3 +1341,43 @@ test('rule freshness: new major versions are flagged with the pages to re-read',
   assert.match(report, /\*\*Pay\*\*: `pay-sdk` 11\.0\.4 → 12\.1\.0\n  - https:\/\/example\.com\/pay\/privacy/);
   assert.match(report, /\*\*Old\*\*: `old-sdk` 2\.9\.0 → 3\.0\.0\. No rule covers this version any more/);
 });
+
+test('playground: store answers from a pasted package.json, in the browser build', async () => {
+  const out = fixture('site');
+  execFileSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'build-playground.mjs'), out], { stdio: 'pipe' });
+  for (const file of ['index.html', 'app.js', 'playground.js', 'shims/fs.js', 'shims/path.js', 'lib/analyze.js', 'lib/report.js']) assert.ok(fs.existsSync(path.join(out, file)), file);
+  const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(html, /"node:fs": "\.\/shims\/fs\.js"/);
+  assert.doesNotMatch(html, /__VERSION__/);
+  // The browser cannot load CommonJS: every module must be an ES module.
+  for (const file of fs.readdirSync(path.join(out, 'lib'))) assert.doesNotMatch(fs.readFileSync(path.join(out, 'lib', file), 'utf8'), /\brequire\(|exports\./, file);
+
+  const p = await import(path.join(out, 'playground.js'));
+  assert.deepEqual(['^27.1.0', '~8.36.0', 'npm:x@^1.2.3', 'workspace:*', 'latest', '>=2.0.0 <3'].map(p.versionOf), ['27.1.0', '8.36.0', '1.2.3', undefined, undefined, '2.0.0']);
+  const r = p.run(JSON.stringify({ dependencies: { '@sentry/react-native': '~8.36.0', 'react-native-purchases': '12.1.0', 'left-pad': '1.3.0' }, devDependencies: { 'mixpanel-react-native': '4.1.0' } }));
+  assert.equal(r.dependencies, 3, 'devDependencies are not in the app');
+  assert.deepEqual(r.recognised.map((x) => x.name), ['@sentry/react-native', 'react-native-purchases']);
+  assert.deepEqual(r.unknown, ['left-pad']);
+  assert.match(r.markdown, /## App Store Connect: App Privacy/);
+  assert.match(r.markdown, /Purchase history/);
+  assert.doesNotMatch(r.markdown, /required reason APIs|Info\.plist purpose strings/, 'needs native code: left to the CLI');
+  assert.match(r.appstore, /# App Store Connect: App Privacy, step by step/);
+  assert.match(r.inventory, /RevenueCat/);
+  const types = (md) => /## 2\. Data types([\s\S]*?)## 3\./.exec(md)[1];
+  const rc = JSON.stringify({ dependencies: { 'react-native-purchases': '12.1.0' } });
+  assert.doesNotMatch(types(p.run(rc).appstore), /User ID/, 'conditional data only on request');
+  assert.match(p.run(rc).appstore, /tick "Include data collected only in some setups"/, 'points to the checkbox, not the CLI flag');
+  assert.match(types(p.run(rc, '', { includeConditional: true }).appstore), /User ID/);
+
+  const listed = p.run('react-native-maps@1.20.0\nmy-sdk', JSON.stringify({ rules: [
+    { name: 'Our sign-in', collects: [{ type: 'email', purposes: ['app-functionality'], linked: true, tracking: false }] },
+    { name: 'My SDK', packages: ['my-sdk'], collects: [{ type: 'crash-data', purposes: ['app-functionality'], linked: false, tracking: false }] },
+  ] }));
+  assert.deepEqual(listed.recognised.map((x) => [x.name, x.version, !!x.app]), [['my-sdk', undefined, false], ['react-native-maps', '1.20.0', false], ['Our sign-in', undefined, true]]);
+  assert.match(listed.markdown, /Our sign-in/);
+
+  assert.match(p.run('{').error, /not valid JSON/);
+  assert.match(p.run('{"name":"lib"}').error, /no "dependencies"/);
+  assert.match(p.run('a b c').error, /not a package name/);
+  assert.match(p.run('x', '{"rules":[{"name":"Bad","collects":[{"type":"emails"}]}]}').error, /rn-privacy\.config\.json has problems[\s\S]*"emails" is not a data type/);
+});

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Playground:** paste a `package.json` at https://yogesh2902.github.io/rn-privacy/ and get the store privacy answers
+  (Store answers, App Store Connect step by step, privacy policy inventory) without installing anything. It runs
+  rn-privacy's own rules and report code in the browser; required reason APIs and permission texts still need the CLI.
+- The store report says "an expo-managed project", not "a expo-managed project".
 - **Libraries that compile their own SQLite** (op-sqlite, expo-sqlite, react-native-quick-sqlite,
   react-native-nitro-sqlite) were missed: `sqlite3.c` is too large to scan, and they ship no privacy manifest. Their
   File timestamps and Disk space use is now declared.

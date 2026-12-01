@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rn-privacy playground</title>
+  <meta name="description" content="Paste your React Native or Expo package.json and get the App Store Connect App Privacy and Google Play Data safety answers for your libraries. Runs in your browser.">
+  <meta property="og:title" content="rn-privacy playground">
+  <meta property="og:description" content="What do your React Native libraries collect? Paste your package.json and get the store privacy answers.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/yogesh2902/rn-privacy/main/docs/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M9 17l5 5 9-11' stroke='%233fb950' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <!-- The rn-privacy modules import node:fs and node:path; nothing here reads files, so they map to small stand-ins. -->
+  <script type="importmap">{ "imports": { "node:fs": "./shims/fs.js", "node:path": "./shims/path.js" } }</script>
+  <style>
+    :root {
+      --bg: #ffffff; --surface: #f6f8fa; --border: #d0d7de; --text: #1f2328; --muted: #59636e;
+      --accent: #0969da; --accent-text: #ffffff; --ok: #1a7f37; --warn-bg: #fff8c5; --warn-border: #d4a72c;
+      --chip: #ddf4ff; --chip-text: #0550ae; --code-bg: #eff2f5; --focus: #0969da;
+      --radius: 10px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0d1117; --surface: #161b22; --border: #30363d; --text: #e6edf3; --muted: #9198a1;
+        --accent: #2f81f7; --accent-text: #ffffff; --ok: #3fb950; --warn-bg: #2b2111; --warn-border: #9e6a03;
+        --chip: #12263f; --chip-text: #79c0ff; --code-bg: #1f2630; --focus: #58a6ff;
+        color-scheme: dark;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0d1117; --surface: #161b22; --border: #30363d; --text: #e6edf3; --muted: #9198a1;
+      --accent: #2f81f7; --accent-text: #ffffff; --ok: #3fb950; --warn-bg: #2b2111; --warn-border: #9e6a03;
+      --chip: #12263f; --chip-text: #79c0ff; --code-bg: #1f2630; --focus: #58a6ff;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    a { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+    header.top { border-bottom: 1px solid var(--border); }
+    header.top .wrap { display: flex; align-items: center; gap: 16px; height: 56px; }
+    .brand { font: 700 18px var(--mono); color: var(--text); text-decoration: none; }
+    .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--chip-text); }
+    header.top nav { margin-left: auto; display: flex; gap: 16px; font-size: 14px; }
+    h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.2; margin: 40px 0 12px; letter-spacing: -0.01em; }
+    .lead { color: var(--muted); font-size: 18px; margin: 0 0 28px; max-width: 760px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    label.title { display: block; font-weight: 600; margin-bottom: 8px; }
+    textarea { width: 100%; min-height: 220px; resize: vertical; font: 13.5px/1.5 var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    textarea.small { min-height: 140px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
+    button { font: inherit; font-size: 15px; border-radius: 8px; padding: 9px 16px; cursor: pointer; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+    button:hover { filter: brightness(1.05); }
+    .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+    details { margin-top: 14px; }
+    summary { cursor: pointer; font-size: 14px; color: var(--muted); }
+    details[open] summary { margin-bottom: 8px; }
+    .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+    .error { white-space: pre-wrap; margin-top: 14px; padding: 12px 14px; border-radius: 8px; border: 1px solid #cf222e; color: #cf222e; background: color-mix(in srgb, #cf222e 8%, transparent); }
+    #results { margin: 32px 0 56px; }
+    .summary { font-size: 18px; margin: 0 0 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+    .chips a, .chips span { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--chip); color: var(--chip-text); text-decoration: none; }
+    .note { border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: var(--radius); padding: 14px 16px; margin: 16px 0 24px; font-size: 15px; }
+    .note code { background: transparent; padding: 0; }
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+    .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 10px 14px; white-space: nowrap; color: var(--muted); }
+    .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+    .panel-actions { display: flex; justify-content: flex-end; gap: 8px; margin: 12px 0 0; }
+    .panel-actions button { font-size: 13px; padding: 6px 12px; }
+    .md { overflow-wrap: break-word; }
+    .md td:first-child { min-width: 9em; }
+    .md h1 { font-size: 24px; margin: 18px 0 8px; }
+    .md h2 { font-size: 20px; margin: 28px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .md h3 { font-size: 17px; margin: 22px 0 6px; }
+    .md blockquote { margin: 12px 0; padding: 4px 14px; border-left: 3px solid var(--border); color: var(--muted); }
+    .md code { font: 0.88em var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 5px; }
+    .md .table { overflow-x: auto; margin: 12px 0; }
+    .md table { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+    .md th, .md td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+    .md th { background: var(--surface); }
+    .md li { margin: 3px 0; }
+    footer { border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
+    footer .wrap { padding: 20px 16px 32px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="https://github.com/yogesh2902/rn-privacy">rn-privacy</a>
+      <span class="badge">Playground</span>
+      <nav><a href="https://github.com/yogesh2902/rn-privacy">GitHub</a><a href="https://www.npmjs.com/package/rn-privacy">npm</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>What do your React Native libraries collect?</h1>
+    <p class="lead">Paste your app's <code>package.json</code> to get the answers for App Store Connect's <strong>App Privacy</strong> form and Google Play's <strong>Data safety</strong> form, based on what <span id="sdk-count">39</span> SDK vendors publish. It runs in your browser: nothing you paste is uploaded.</p>
+
+    <form class="card" id="form">
+      <label class="title" for="pkg">Your package.json</label>
+      <textarea id="pkg" spellcheck="false" autocomplete="off" placeholder='{ "dependencies": { "@react-native-firebase/analytics": "^22.0.0", ... } }'></textarea>
+      <p class="hint">Only <code>dependencies</code> are read: <code>devDependencies</code> are not in your app. You can also paste package names, one per line.</p>
+      <details>
+        <summary>Your own rules (rn-privacy.config.json), optional</summary>
+        <textarea id="config" class="small" spellcheck="false" autocomplete="off" placeholder='{ "rules": [ { "name": "Our sign-in", "collects": [ { "type": "email", "purposes": ["app-functionality"], "linked": true, "tracking": false } ] } ] }'></textarea>
+        <p class="hint">For in-house SDKs or what your own code sends to your server. <a href="https://github.com/yogesh2902/rn-privacy#your-own-rules">How to write rules</a>.</p>
+      </details>
+      <div class="row">
+        <button type="submit" class="primary">Show my answers</button>
+        <button type="button" id="example">Try an example</button>
+        <label class="check"><input type="checkbox" id="conditional"> Include data collected only in some setups</label>
+      </div>
+      <div id="error" class="error" role="alert" hidden></div>
+    </form>
+
+    <section id="results" hidden aria-live="polite">
+      <p class="summary" id="summary"></p>
+      <ul class="chips" id="chips"></ul>
+      <details id="unknown-box">
+        <summary id="unknown-summary"></summary>
+        <p class="hint" id="unknown-list"></p>
+        <p class="hint">Is one of these an SDK that collects data? <a href="https://github.com/yogesh2902/rn-privacy/issues/new">Open an issue</a> so it gets a rule, or describe it in your own rules above.</p>
+      </details>
+      <div class="note"><strong>Not checked here:</strong> Apple's required reason APIs (ITMS-91053) and permission texts (ITMS-90683). Those depend on the native code your libraries install, so run <code>npx rn-privacy check</code> in your app for them.</div>
+
+      <div class="tabs" role="tablist" aria-label="Reports">
+        <button role="tab" id="tab-report" aria-controls="panel" aria-selected="true" data-view="markdown">Store answers</button>
+        <button role="tab" id="tab-appstore" aria-controls="panel" aria-selected="false" data-view="appstore">App Store Connect, step by step</button>
+        <button role="tab" id="tab-inventory" aria-controls="panel" aria-selected="false" data-view="inventory">For your privacy policy</button>
+      </div>
+      <div class="panel-actions">
+        <button type="button" id="copy">Copy Markdown</button>
+        <button type="button" id="download">Download .md</button>
+      </div>
+      <div id="panel" class="md" role="tabpanel" tabindex="0"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      rn-privacy __VERSION__ · Free and open source (MIT). A starting point, not legal advice: check every answer against the vendor pages it links to.
+      For the full check, including your privacy manifest and Info.plist: <code>npx rn-privacy check</code>.
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

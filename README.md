@@ -10,6 +10,9 @@ Every iOS release needs a correct `PrivacyInfo.xcprivacy`, and both stores ask w
 (App Store Connect **App Privacy**, Google Play **Data safety**). Most of that data is collected by your
 libraries (Firebase, Sentry, AdMob...), not by your own code. `rn-privacy` scans them and tells you what to declare.
 
+**Try it without installing:** paste your `package.json` into the [playground](https://yogesh2902.github.io/rn-privacy/)
+to see what your libraries collect, for both store forms. It runs in your browser.
+
 ![rn-privacy check finds missing privacy manifest entries and permission texts, why shows which library needs Disk space, and ios --write fixes the manifest](https://raw.githubusercontent.com/yogesh2902/rn-privacy/main/docs/demo.gif)
 
 ```bash

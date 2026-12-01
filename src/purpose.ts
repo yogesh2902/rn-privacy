@@ -146,15 +146,19 @@ export function findPurposeUses(source: string): { key: string; symbol: string }
   return out;
 }
 
-const BINARY_PATTERNS = Object.entries(PURPOSE_KEYS).map(([key, info]) => ({
-  key,
-  groups: info.binary.map((group) => group.map((name) => ({ name: name.replace(/^_(OBJC_CLASS_\$_)?/, ''), bytes: Buffer.from(`\0${name}\0`, 'latin1') }))),
-}));
+type BinaryPattern = { key: string; groups: { name: string; bytes: Buffer }[][] };
+// Built on first use, so the module also loads where Buffer does not exist (the browser playground).
+let binaryPatterns: BinaryPattern[] | undefined;
+const patterns = (): BinaryPattern[] =>
+  (binaryPatterns ??= Object.entries(PURPOSE_KEYS).map(([key, info]) => ({
+    key,
+    groups: info.binary.map((group) => group.map((name) => ({ name: name.replace(/^_(OBJC_CLASS_\$_)?/, ''), bytes: Buffer.from(`\0${name}\0`, 'latin1') }))),
+  })));
 
 /** Purpose strings a prebuilt binary needs. */
 export function findPurposeUsesInBinary(data: Buffer): { key: string; symbol: string }[] {
   const out: { key: string; symbol: string }[] = [];
-  for (const p of BINARY_PATTERNS) {
+  for (const p of patterns()) {
     const group = p.groups.find((g) => g.every((n) => data.indexOf(n.bytes) !== -1));
     if (group) out.push({ key: p.key, symbol: group.map((n) => n.name).join(' + ') });
   }

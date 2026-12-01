@@ -52,6 +52,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "playground": "node scripts/build-playground.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
     "prepublishOnly": "npm test"
   },
