@@ -3,6 +3,8 @@
 ## Unreleased
 - **Intercom:** intercom-ios 19.13.0 now declares Device ID, and Other diagnostic data is linked to the user. The
   rule follows its privacy manifest.
+- **RevenueCat:** User ID is now conditional (only with a custom app user ID), as RevenueCat's App Privacy page
+  says, and Device ID and contact details are listed as conditional on both stores. SDK 12 changed packaging only.
 
 ## 0.5.0
 - **Permission texts (`ITMS-90683`):** rn-privacy finds the calls that ask for the camera, microphone, photo

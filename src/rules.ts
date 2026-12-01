@@ -585,15 +585,26 @@ export const RULES: LibraryRule[] = [
   {
     packages: ['react-native-purchases'],
     name: 'RevenueCat',
+    // From RevenueCat's App Privacy and Data safety pages (checked against SDK 12, which changed packaging only).
     collects: [
       { type: 'purchase-history', purposes: ['app-functionality', 'analytics'], linked: true, tracking: false },
-      { type: 'user-id', purposes: ['app-functionality'], linked: true, tracking: false },
+      { type: 'user-id', purposes: ['app-functionality'], linked: true, tracking: false, conditional: 'Only if you identify users with a custom app user ID' },
+      { type: 'device-id', purposes: ['app-functionality'], linked: true, tracking: false, conditional: 'Only with integrations that use an advertising ID (IDFA)' },
+      { type: 'name', purposes: ['app-functionality'], linked: true, tracking: false, conditional: 'Only if you store contact details in customer attributes' },
+      { type: 'email', purposes: ['app-functionality'], linked: true, tracking: false, conditional: 'Only if you store contact details in customer attributes' },
+      { type: 'phone', purposes: ['app-functionality'], linked: true, tracking: false, conditional: 'Only if you store contact details in customer attributes' },
     ],
     sources: ['https://www.revenuecat.com/docs/platform-resources/apple-platform-resources/apple-app-privacy'],
+    notes: 'RevenueCat says purchase history is linked only if your app user IDs can be tied to a person; with anonymous IDs it is not linked. rn-privacy assumes linked. Its pages do not state purposes for the identifiers: rn-privacy assumes App functionality.',
     android: {
-      collects: [{ type: 'purchase-history', purposes: ['app-functionality', 'analytics'] }],
+      collects: [
+        { type: 'purchase-history', purposes: ['app-functionality', 'analytics'] },
+        { type: 'device-id', purposes: [], conditional: 'Only with integrations that use an advertising ID' },
+        { type: 'name', purposes: [], conditional: 'Only if you store contact details in customer attributes' },
+        { type: 'email', purposes: [], conditional: 'Only if you store contact details in customer attributes' },
+      ],
       sources: ['https://www.revenuecat.com/docs/platform-resources/google-platform-resources/google-plays-data-safety'],
-      notes: 'Purchase history is required and cannot be turned off. Mark it shared if you use integrations with third parties that are not service providers. Device IDs only with integrations that use an advertising ID.',
+      notes: 'Purchase history is required and cannot be turned off. Mark it shared if you use integrations with third parties that are not service providers.',
     },
   },
 
