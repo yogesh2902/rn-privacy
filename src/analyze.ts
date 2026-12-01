@@ -1,4 +1,4 @@
-import { API_CATEGORIES, DEFAULT_REASONS } from './apis.js';
+import { API_CATEGORIES, DEFAULT_REASONS, onlySqlite } from './apis.js';
 import type { ApiCategory, ApiUsage, CollectedData, DataType, PackageReport, PlayCollected, PlayPurpose, Purpose, ScanResult } from './types.js';
 import { APPLE_TO_PLAY_PURPOSE } from './types.js';
 import { SDK_ONLY_REASONS } from './validate.js';
@@ -11,6 +11,8 @@ export interface ApiFinding {
   /** true when no library gave a reason and we fell back to the default one. */
   defaultReason: boolean;
   packages: string[];
+  /** Disk space used only by SQLite compiled into libraries (filesystem type checks, see SQLITE_DISK_SPACE). */
+  sqliteOnly?: boolean;
 }
 
 export interface DataFinding {
@@ -163,7 +165,7 @@ function mergeData(map: Map<DataType, DataFinding>, pkg: string, item: Collected
 }
 
 export function analyze(scan: ScanResult): Analysis {
-  const apiMap = new Map<ApiCategory, { reasons: Set<string>; packages: Set<string> }>();
+  const apiMap = new Map<ApiCategory, { reasons: Set<string>; packages: Set<string>; sqliteOnly: boolean }>();
   const dataMap = new Map<DataType, DataFinding>();
   const accessMap = new Map<DataType, string[]>();
   const warnings: Warning[] = [];
@@ -177,9 +179,10 @@ export function analyze(scan: ScanResult): Analysis {
     // causes a rejection; a missing one does (ITMS-91053).
     for (const [category, usage] of pkg.apis) {
       let a = apiMap.get(category);
-      if (!a) apiMap.set(category, (a = { reasons: new Set(), packages: new Set() }));
+      if (!a) apiMap.set(category, (a = { reasons: new Set(), packages: new Set(), sqliteOnly: true }));
       for (const r of usage.reasons) if (!SDK_ONLY_REASONS.has(r)) a.reasons.add(r);
       a.packages.add(pkg.name);
+      if (!onlySqlite(usage.evidence)) a.sqliteOnly = false;
     }
 
     // Prefer the curated rule; fall back to what the library's own manifest says.
@@ -218,6 +221,7 @@ export function analyze(scan: ScanResult): Analysis {
       reasons: defaultReason ? [DEFAULT_REASONS[category].code] : [...a.reasons].sort(),
       defaultReason,
       packages: [...a.packages].sort(),
+      ...(defaultReason && a.sqliteOnly && category === 'NSPrivacyAccessedAPICategoryDiskSpace' ? { sqliteOnly: true } : {}),
     });
   }
 

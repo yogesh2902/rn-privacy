@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Analysis } from './analyze.js';
-import { API_CATEGORIES, API_LABELS } from './apis.js';
+import { API_CATEGORIES, API_LABELS, SQLITE_DISK_SPACE } from './apis.js';
 import { SENSITIVE_PERMISSIONS } from './android.js';
 import { PURPOSE_KEYS } from './purpose.js';
 import { DATA_TYPES } from './types.js';
@@ -33,7 +33,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]/g, '');
 function evidenceLine(e: ApiEvidence, base: string | undefined, projectDir: string): string {
   const file = base ? path.relative(projectDir, path.join(base, e.file)) : e.file;
   if (e.kind === 'manifest') return `declared in its privacy manifest ${file}`;
-  return `${e.kind === 'binary' ? 'prebuilt binary' : 'code'} ${file}: ${e.symbol}`;
+  return `${e.kind === 'binary' ? 'prebuilt binary' : 'code'} ${file}: ${e.symbol}${e.via === 'sqlite' ? ' (bundled SQLite)' : ''}`;
 }
 
 function ruleLine(pkg: PackageReport): string {
@@ -167,7 +167,10 @@ function apiMatch(category: ApiCategory, projectDir: string, scan: ScanResult, a
     title: `${API_LABELS[category]} (${category}): required reason API`,
     reasons,
     notes: finding
-      ? [`Your app manifest needs it with ${finding.defaultReason ? `a reason; rn-privacy suggests ${finding.reasons[0]}, check it fits` : `the reasons ${finding.reasons.join(', ')}`}.`]
+      ? [
+          `Your app manifest needs it with ${finding.defaultReason ? `a reason; rn-privacy suggests ${finding.reasons[0]}, check it fits` : `the reasons ${finding.reasons.join(', ')}`}.`,
+          ...(finding.sqliteOnly ? [SQLITE_DISK_SPACE.replace('Only the SQLite compiled into the library uses it', 'Only SQLite compiled into these libraries uses Disk space')] : []),
+        ]
       : reasons.length ? ['Only app extensions use it: they need it in their own manifests.'] : ['Nothing in your code or libraries uses it.'],
   };
 }

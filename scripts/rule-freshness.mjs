@@ -4,7 +4,8 @@
 // For every SDK with a rule it compares the privacy manifests in the newest npm release, and the
 // manifests linked from the rule's sources (GitHub), with scripts/rules-baseline.json. It also checks
 // that every vendor link still exists. A changed manifest means a vendor changed what it declares,
-// so the rule should be reviewed.
+// so the rule should be reviewed. A new major version is flagged too: rules taken from vendor docs
+// (Android data, Firebase...) have no manifest to compare, and a major release is when they change.
 //
 //   node scripts/rule-freshness.mjs [--out report.md]   exit 0: nothing changed, 1: something to review, 2: error
 //   node scripts/rule-freshness.mjs --update            after reviewing: save the current state as the baseline
@@ -108,6 +109,34 @@ export function compare(base, now) {
   return changes;
 }
 
+/** Major part of a version: the first non-zero number, so 0.85 → 0.86 counts as major, like npm's caret. */
+export function majorOf(version) {
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version ?? ''));
+  if (!m) return null;
+  const [maj, min, patch] = m.slice(1).map(Number);
+  return maj > 0 ? `${maj}` : min > 0 ? `0.${min}` : `0.0.${patch}`;
+}
+
+/**
+ * Packages whose newest release is a new major version since the baseline. `rules` gives each
+ * package's rule (for its name, sources and versions range); `satisfies` checks a version range.
+ */
+export function majorBumps(base, now, rules, satisfies) {
+  const bumps = [];
+  for (const [pkg, to] of Object.entries(now.versions ?? {})) {
+    const from = base.versions?.[pkg];
+    if (!from || majorOf(from) === null || majorOf(from) === majorOf(to)) continue;
+    const pkgRules = rules.filter((r) => r.packages.includes(pkg));
+    const rule = pkgRules.find((r) => !r.versions) ?? pkgRules[0];
+    if (!rule) continue;
+    const ranged = pkgRules.filter((r) => r.versions);
+    const outside = ranged.length > 0 && !ranged.some((r) => satisfies(to, r.versions)) && !pkgRules.some((r) => !r.versions);
+    const docs = [...rule.sources, ...(rule.android?.sources ?? [])].filter((u) => !rawGithubUrl(u));
+    bumps.push({ pkg, from, to, rule: rule.name, docs, outside });
+  }
+  return bumps;
+}
+
 async function get(url, as = 'text') {
   const res = await fetch(url, { headers: { 'user-agent': UA }, redirect: 'follow' });
   if (!res.ok) throw Object.assign(new Error(`${res.status} ${url}`), { status: res.status });
@@ -152,9 +181,9 @@ async function collect(rules) {
   return now;
 }
 
-export function formatReport(changes, now) {
+export function formatReport(changes, now, bumps = []) {
   const out = ['# SDK rules to review', ''];
-  out.push('The weekly check found vendors that changed what they declare, or vendor links that no longer exist.');
+  out.push('The weekly check found vendors that changed what they declare, new major versions, or vendor links that no longer exist.');
   out.push('Review each rule in `src/rules.ts` against the source, then run `node scripts/rule-freshness.mjs --update` and commit the baseline.', '');
   if (changes.length) {
     out.push('## Privacy manifests that changed', '');
@@ -162,6 +191,15 @@ export function formatReport(changes, now) {
       const ver = c.from && c.to && c.from !== c.to ? ` (${c.from} → ${c.to})` : c.to ? ` (${c.to})` : '';
       out.push(`### ${c.rule}: ${c.key}${ver}`, '', '```', c.text, '```', '');
     }
+  }
+  if (bumps.length) {
+    out.push('## New major versions', '');
+    out.push('A major release is when SDKs change what they collect. Check the vendor\'s pages for these rules:', '');
+    for (const b of bumps) {
+      out.push(`- **${b.rule}**: \`${b.pkg}\` ${b.from} → ${b.to}${b.outside ? '. No rule covers this version any more' : ''}`);
+      for (const u of b.docs) out.push(`  - ${u}`);
+    }
+    out.push('');
   }
   if (now.dead.length) {
     out.push('## Vendor links that no longer exist', '');
@@ -176,6 +214,7 @@ export function formatReport(changes, now) {
 
 async function main(argv) {
   const { RULES } = await import(path.join(ROOT, 'dist', 'rules.js'));
+  const { satisfies } = await import(path.join(ROOT, 'dist', 'semver.js'));
   const now = await collect(RULES);
   if (argv.includes('--update')) {
     fs.writeFileSync(BASELINE, JSON.stringify({ manifests: now.manifests, versions: now.versions }, null, 2) + '\n');
@@ -185,11 +224,13 @@ async function main(argv) {
   }
   const base = fs.existsSync(BASELINE) ? JSON.parse(fs.readFileSync(BASELINE, 'utf8')) : { manifests: {} };
   const changes = compare(base, now);
-  const report = formatReport(changes, now);
+  const bumps = majorBumps(base, now, RULES, satisfies);
+  const report = formatReport(changes, now, bumps);
   const outIdx = argv.indexOf('--out');
   if (outIdx !== -1) fs.writeFileSync(argv[outIdx + 1], report);
-  console.log(changes.length || now.dead.length ? report : `All ${Object.keys(now.manifests).length} manifests match the baseline and no vendor link is missing.`);
-  return changes.length || now.dead.length ? 1 : 0;
+  const review = changes.length || bumps.length || now.dead.length;
+  console.log(review ? report : `All ${Object.keys(now.manifests).length} manifests match the baseline, no SDK has a new major version, and no vendor link is missing.`);
+  return review ? 1 : 0;
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
