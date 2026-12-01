@@ -1,10 +1,6 @@
 # Changelog
 
-## Unreleased
-- **Playground:** paste a `package.json` at https://yogesh2902.github.io/rn-privacy/ and get the store privacy answers
-  (Store answers, App Store Connect step by step, privacy policy inventory) without installing anything. It runs
-  rn-privacy's own rules and report code in the browser; required reason APIs and permission texts still need the CLI.
-- The store report says "an expo-managed project", not "a expo-managed project".
+## 0.5.1
 - **Libraries that compile their own SQLite** (op-sqlite, expo-sqlite, react-native-quick-sqlite,
   react-native-nitro-sqlite) were missed: `sqlite3.c` is too large to scan, and they ship no privacy manifest. Their
   File timestamps and Disk space use is now declared.
@@ -12,12 +8,17 @@
   space. When that is the only Disk space use (from `sqlite3.c`, or `sqlite3.o` inside a static framework such as
   async-storage's), `scan`, `check`, `why` and `audit --suggest` say so instead of presenting `E174.1` as a plain
   fit. The entry is still declared, since Apple lists those functions.
-- **Rule freshness check:** a new major version of an SDK with a rule now opens the review issue too, with the
-  vendor pages to re-read. Rules based on vendor pages (Android data, Firebase...) have no manifest to compare.
+- **Playground:** paste a `package.json` at https://yogesh2902.github.io/rn-privacy/ and get the store privacy answers
+  (Store answers, App Store Connect step by step, privacy policy inventory) without installing anything. It runs
+  rn-privacy's own rules and report code in the browser; required reason APIs and permission texts still need the CLI.
 - **Intercom:** intercom-ios 19.13.0 now declares Device ID, and Other diagnostic data is linked to the user. The
   rule follows its privacy manifest.
 - **RevenueCat:** User ID is now conditional (only with a custom app user ID), as RevenueCat's App Privacy page
   says, and Device ID and contact details are listed as conditional on both stores. SDK 12 changed packaging only.
+- **Rule freshness check:** a new major version of an SDK with a rule now opens the review issue too, with the
+  vendor pages to re-read. Rules based on vendor pages (Android data, Firebase...) have no manifest to compare.
+- **README:** a short demo GIF of `check`, `why` and `ios --write` on a real app.
+- The store report says "an expo-managed project", not "a expo-managed project".
 
 ## 0.5.0
 - **Permission texts (`ITMS-90683`):** rn-privacy finds the calls that ask for the camera, microphone, photo

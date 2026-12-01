@@ -1,6 +1,6 @@
 {
   "name": "rn-privacy",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Fix ITMS-91053, ITMS-91056 and ITMS-90683 in React Native and Expo apps: generate and validate the Apple privacy manifest, App Store privacy labels and Google Play Data safety answers from your dependencies. CLI, Expo config plugin and GitHub Action.",
   "keywords": [
     "react-native",

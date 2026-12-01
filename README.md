@@ -448,7 +448,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm ci
-      - uses: yogesh2902/rn-privacy@v0.5.0
+      - uses: yogesh2902/rn-privacy@v0.5.1
 ```
 
 It runs `rn-privacy check`, fails the job when the manifest is missing something or is invalid, and shows each
