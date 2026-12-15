@@ -45,6 +45,18 @@
         ]
       }
     },
+    "https://github.com/PostHog/posthog-ios/blob/main/PostHog/Resources/PrivacyInfo.xcprivacy": {
+      "rule": "PostHog",
+      "source": "https://github.com/PostHog/posthog-ios/blob/main/PostHog/Resources/PrivacyInfo.xcprivacy",
+      "summary": {
+        "tracking": false,
+        "domains": [],
+        "collected": [
+          "OtherUsageData (Analytics)",
+          "ProductInteraction (Analytics)"
+        ]
+      }
+    },
     "https://github.com/CleverTap/clevertap-ios-sdk/blob/master/CleverTapSDK/PrivacyInfo.xcprivacy": {
       "rule": "CleverTap",
       "source": "https://github.com/CleverTap/clevertap-ios-sdk/blob/master/CleverTapSDK/PrivacyInfo.xcprivacy",
@@ -95,6 +107,16 @@
           "ProductInteraction (Analytics+AppFunctionality+ProductPersonalization, tracking)",
           "UserID (Analytics+AppFunctionality+ProductPersonalization, linked)"
         ]
+      }
+    },
+    "react-native-google-mobile-ads/ios/PrivacyInfo.xcprivacy": {
+      "rule": "Google Mobile Ads (AdMob)",
+      "source": "npm:react-native-google-mobile-ads",
+      "version": "17.6.0",
+      "summary": {
+        "tracking": false,
+        "domains": [],
+        "collected": []
       }
     },
     "https://github.com/BranchMetrics/ios-branch-deep-linking-attribution/blob/master/Sources/Resources/PrivacyInfo.xcprivacy": {
@@ -150,7 +172,7 @@
     "expo-notifications/ios/PrivacyInfo.xcprivacy": {
       "rule": "Expo Notifications",
       "source": "npm:expo-notifications",
-      "version": "58.1.10",
+      "version": "58.1.11",
       "summary": {
         "tracking": false,
         "domains": [],
@@ -282,32 +304,32 @@
     "@react-native-firebase/storage": "27.2.0",
     "@react-native-firebase/database": "27.2.0",
     "@react-native-firebase/functions": "27.2.0",
-    "@sentry/react-native": "8.37.0",
+    "@sentry/react-native": "8.39.0",
     "@bugsnag/react-native": "9.1.0",
-    "@datadog/mobile-react-native": "3.13.0",
+    "@datadog/mobile-react-native": "3.14.0",
     "@segment/analytics-react-native": "2.24.2",
-    "mixpanel-react-native": "4.1.0",
-    "@amplitude/analytics-react-native": "1.14.2",
-    "posthog-react-native": "4.89.0",
-    "clevertap-react-native": "4.6.0",
-    "@braze/react-native-sdk": "24.0.1",
-    "klaviyo-react-native-sdk": "2.7.0",
+    "mixpanel-react-native": "4.1.1",
+    "@amplitude/analytics-react-native": "1.15.4",
+    "posthog-react-native": "5.2.4",
+    "clevertap-react-native": "5.0.0",
+    "@braze/react-native-sdk": "25.0.0",
+    "klaviyo-react-native-sdk": "2.8.0",
     "react-native-moengage": "13.2.1",
     "@microsoft/react-native-clarity": "4.9.2",
-    "@logrocket/react-native": "3.19.0",
-    "react-native-google-mobile-ads": "17.4.0",
+    "@logrocket/react-native": "3.19.3",
+    "react-native-google-mobile-ads": "17.6.0",
     "react-native-fbsdk-next": "13.4.3",
     "react-native-appsflyer": "7.0.4",
     "react-native-branch": "7.0.0",
     "react-native-adjust": "5.8.2",
     "singular-react-native": "4.3.1",
-    "react-native-onesignal": "5.6.0",
-    "expo-notifications": "58.1.10",
-    "react-native-purchases": "12.1.0",
-    "@intercom/intercom-react-native": "11.0.0",
-    "@luciq/react-native": "19.13.0",
+    "react-native-onesignal": "5.7.0",
+    "expo-notifications": "58.1.11",
+    "react-native-purchases": "12.3.0",
+    "@intercom/intercom-react-native": "11.2.0",
+    "@luciq/react-native": "19.15.0",
     "instabug-reactnative": "16.0.3",
-    "@stripe/stripe-react-native": "0.85.1",
+    "@stripe/stripe-react-native": "0.87.0",
     "react-native-maps": "1.29.11",
     "@react-native-google-signin/google-signin": "17.0.0"
   }

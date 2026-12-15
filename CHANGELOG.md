@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- **PostHog:** approximate location (from the IP address, unless `disableGeoip` is set), crash data (only with error
+  tracking) and other usage data (only with `@posthog/react-native-plugin`) are now listed as conditional. The rule
+  also follows the privacy manifest in posthog-ios.
+- Reviewed the CleverTap 5, Braze 25 and Stripe 0.87 rules against the vendors' pages and manifests: no changes needed.
+
 ## 0.5.1
 - **Libraries that compile their own SQLite** (op-sqlite, expo-sqlite, react-native-quick-sqlite,
   react-native-nitro-sqlite) were missed: `sqlite3.c` is too large to scan, and they ship no privacy manifest. Their
