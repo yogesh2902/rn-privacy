@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
 - **PostHog:** approximate location (from the IP address, unless `disableGeoip` is set), crash data (only with error
   tracking) and other usage data (only with `@posthog/react-native-plugin`) are now listed as conditional. The rule
   also follows the privacy manifest in posthog-ios.
