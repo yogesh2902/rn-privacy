@@ -310,9 +310,16 @@ export const RULES: LibraryRule[] = [
       { type: 'device-id', purposes: ['analytics'], linked: false, tracking: false },
       { type: 'product-interaction', purposes: ['analytics'], linked: false, tracking: false },
       { type: 'user-id', purposes: ['analytics'], linked: true, tracking: false, conditional: 'Only if you call identify()' },
+      { type: 'coarse-location', purposes: ['analytics'], linked: false, tracking: false, conditional: 'Derived from the IP address unless disabled (disableGeoip)' },
+      { type: 'crash-data', purposes: ['app-functionality'], linked: false, tracking: false, conditional: 'Only if you use error tracking (off by default)' },
+      // From the PrivacyInfo.xcprivacy in posthog-ios, which @posthog/react-native-plugin adds.
+      { type: 'other-usage', purposes: ['analytics'], linked: false, tracking: false, conditional: 'Only with @posthog/react-native-plugin' },
     ],
-    sources: ['https://posthog.com/docs/libraries/react-native'],
-    notes: 'Session replay (if enabled) can capture screen content.',
+    sources: [
+      'https://posthog.com/docs/libraries/react-native',
+      'https://github.com/PostHog/posthog-ios/blob/main/PostHog/Resources/PrivacyInfo.xcprivacy',
+    ],
+    notes: 'Session replay (off by default) can capture screen content. After identify(), events are linked to the user. PostHog\'s page does not state purposes: rn-privacy assumes Analytics, and App functionality for crashes.',
   },
 
   {
