@@ -553,6 +553,10 @@ match the version you have. Rules only describe **data collection**. If that cha
 library, add one rule per range with `versions` (a semver range such as `">=6.0.0"` or `"^5.2.0 || ^6.0.0"`).
 The first rule whose range matches the installed version is used, and a rule without `versions` is the fallback.
 
+## Author
+
+Made and maintained by [Yogesh Bansal](https://yogeshbuilds.vercel.app), a full-stack and React Native developer.
+
 ## License
 
 MIT
